@@ -177,18 +177,26 @@ body{--font-scale:1}
 #quiz-options.quiz-word .quiz-choice{min-height:150px}
 .quiz-choice:disabled{cursor:default;opacity:1}
 #quiz-feedback{min-height:34px;margin:16px 0 4px;font-size:20px;font-weight:800}
-#quiz-next{display:none;border:0;border-radius:12px;padding:12px 26px;background:var(--amber);color:#152238;font:inherit;font-weight:800;cursor:pointer}
-#quiz-next.show{display:inline-block}
+#quiz-controls{display:flex;gap:12px;justify-content:center;align-items:stretch;margin:0 auto}
+#quiz-next{border:0;border-radius:50px;padding:13px 28px;background:var(--amber);color:#152238;font:inherit;font-size:20px;font-weight:800;cursor:pointer;box-shadow:0 0 0 3px #ffd36655,0 0 18px #ffd36699;transition:opacity .15s,box-shadow .15s}
+#quiz-next:disabled{background:#3a4a5c;color:#8fa0b3;box-shadow:none;opacity:.55;cursor:not-allowed}
 @media(max-width:650px){
   #quiz-panel{padding:14px 12px;margin:8px auto 20px;border-radius:16px}
   #quiz-tools{gap:7px;padding:8px 6px}
   #quiz-tools button{flex:1 1 30%;min-width:0;padding:10px 6px;font-size:14px;white-space:normal}
   #quiz-options{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
-  #quiz-options.quiz-word .quiz-choice{min-height:130px}
   .quiz-choice{min-height:62px;padding:9px;font-size:calc(22px*var(--font-scale,1));border-radius:14px}
-  .quiz-choice img{height:clamp(120px,38vw,170px);max-width:100%}
-  #quiz-play{padding:12px 24px;font-size:19px}
-  #quiz-prompt{font-size:23px;margin:10px 0 16px}
+  /* 手機：頂端～第三個選項～「✓ 正確」剛好一個螢幕，不用拖曳 */
+  #quiz-panel{--qh:clamp(64px,calc((100dvh - 178px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 3),260px);min-height:calc(100dvh - 12px);margin:0 auto;padding:8px 10px}
+  #quiz-meta{margin:0 0 6px;font-size:14px}
+  #quiz-prompt{display:none}
+  #quiz-controls{gap:10px;width:100%}
+  #quiz-play,#quiz-next{flex:1 1 0;min-width:0;padding:11px 8px;font-size:18px;white-space:nowrap}
+  #quiz-options{gap:8px;margin-top:10px}
+  #quiz-options .quiz-choice{height:var(--qh);min-height:0;padding:6px}
+  .quiz-choice img{height:100%;width:100%;max-width:100%}
+  #quiz-options.quiz-word .quiz-choice{min-height:0;height:var(--qh)}
+  #quiz-feedback{min-height:26px;margin:8px 0 0;font-size:18px}
 }
 
 </style></head>
@@ -488,6 +496,18 @@ function startQuiz(type){
   $('#grid').innerHTML = '';
   $('#quiz-panel').classList.add('show');
   renderQuizQuestion();
+  lockQuizView();
+}
+// 手機：把考試面板的頂端（例如「1 / 29　・　答對 1 題」）固定在螢幕最上方，
+// 搭配 CSS 讓三個選項剛好排到「✓ 正確」為止，整題不用拖曳
+function lockQuizView(){
+  try{
+    if(window.matchMedia('(max-width:650px)').matches){
+      const el = $('#quiz-panel');
+      const y = el.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({top: Math.max(0, y), behavior: 'smooth'});
+    }
+  }catch(e){}
 }
 function renderQuizQuestion(){
   const panel = $('#quiz-panel');
@@ -508,19 +528,22 @@ function renderQuizQuestion(){
   }
   const prompt = quizType === 'image' ? '聽發音，選出正確圖片' : '聽發音，選出正確英文單字';
   panel.innerHTML = `<div id="quiz-meta">${quizPos+1} / ${quizList.length}　・　答對 ${quizScore} 題</div>
-    <div id="quiz-prompt">${prompt}</div><button id="quiz-play">🔊 播放題目</button>
+    <div id="quiz-prompt">${prompt}</div>
+    <div id="quiz-controls"><button id="quiz-play">🔊 播放題目</button><button id="quiz-next" disabled>下一題 →</button></div>
     <div id="quiz-options" class="${quizType==='word' ? 'quiz-word' : ''}">${options.map((o,n)=>quizType==='image'
       ? `<button class="quiz-choice" data-answer="${o.wordKey}" aria-label="圖片選項 ${n+1}"><img src="${imgUrl(o.img)}" alt="圖片選項 ${n+1}"></button>`
       : `<button class="quiz-choice" data-answer="${esc(o.w)}">${esc(o.w)}</button>`).join('')}</div>
-    <div id="quiz-feedback"></div><button id="quiz-next">下一題 →</button>`;
+    <div id="quiz-feedback"></div>`;
   $('#quiz-play').onclick=()=>{
     if(quizAutoPlayTimer){clearTimeout(quizAutoPlayTimer);quizAutoPlayTimer=null;}
+    lockQuizView();
     playQuizQuestion(q);
   };
   $('#quiz-next').onclick=()=>{
     if(quizAutoPlayTimer){clearTimeout(quizAutoPlayTimer);quizAutoPlayTimer=null;}
     quizPos++;
     renderQuizQuestion();
+    lockQuizView();
     // 顯示新題目後等 2 秒自動播放；仍可隨時按「播放題目」重聽
     if(quizPos < quizList.length){
       const nextQ = quizList[quizPos];
@@ -600,7 +623,7 @@ function answerQuiz(btn,q,options){
   addQuizMark(btn,true);
   $('#quiz-feedback').textContent = '✓ 正確！';
   $('#quiz-meta').textContent = `${quizPos+1} / ${quizList.length}　・　答對 ${quizScore} 題`;
-  $('#quiz-next').classList.add('show');
+  $('#quiz-next').disabled = false;   // 答對後，下一題才亮起來
 }
 
 function renderGrid(){
